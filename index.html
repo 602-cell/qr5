@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>도덕적 보행 적립 시스템</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f5f7fa;
+        }
+        .container {
+            text-align: center;
+            padding: 30px;
+            border-radius: 15px;
+            background: white;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            max-width: 400px;
+            width: 85%;
+        }
+        .icon { font-size: 60px; margin-bottom: 15px; }
+        .status-msg { font-size: 22px; font-weight: bold; margin-bottom: 15px; line-height: 1.4; }
+        .sub-msg { font-size: 15px; color: #555; line-height: 1.6; word-break: keep-all; }
+        .timer { font-size: 32px; font-weight: bold; color: #e67e22; margin: 15px 0; }
+        
+        /* 상태별 색상 */
+        .start { color: #3498db; }
+        .success { color: #2ecc71; }
+        .fail { color: #e74c3c; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="result-icon" class="icon">🔄</div>
+    <div id="status-text" class="status-msg">확인 중...</div>
+    <div id="timer-display" class="timer" style="display: none;">30</div>
+    <div id="sub-text" class="sub-msg">잠시만 기다려주세요.</div>
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const statusText = document.getElementById("status-text");
+        const subText = document.getElementById("sub-text");
+        const resultIcon = document.getElementById("result-icon");
+        const timerDisplay = document.getElementById("timer-display");
+
+        const now = Date.now();
+        const startTime = localStorage.getItem("walk_start_time");
+        const LIMIT_TIME = 30 * 1000; // 30초 (밀리초)
+
+        let timerInterval;
+
+        // 실시간 타이머 가동 함수
+        function startTimer(remainingMs) {
+            timerDisplay.style.display = "block";
+            
+            function updateTimer() {
+                const currentNow = Date.now();
+                const passed = currentNow - now;
+                const timeLeft = remainingMs - passed;
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    timerDisplay.style.display = "none";
+                    resultIcon.textContent = "🚶";
+                    statusText.textContent = "목적지에 도착하셨나요?";
+                    statusText.className = "status-msg start";
+                    subText.textContent = "이제 다시 QR 코드를 스캔하시면 적립이 완료됩니다.";
+                } else {
+                    const seconds = Math.ceil(timeLeft / 1000);
+                    timerDisplay.textContent = seconds;
+                    subText.textContent = `${seconds}초 뒤에 도착지의 QR을 스캔해주세요.`;
+                }
+            }
+            
+            updateTimer();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        if (startTime) {
+            const timeDiff = now - parseInt(startTime);
+
+            if (timeDiff < LIMIT_TIME) {
+                // 4. 30초가 지나지 않은 상태에서 다시 스캔한 경우
+                clearInterval(timerInterval);
+                resultIcon.textContent = "❌";
+                statusText.textContent = "적립할 수 없어요.";
+                statusText.className = "status-msg fail";
+                subText.textContent = "신호를 준수해 보행을 하셨나요? 안전을 위해 정해진 시간을 지켜주세요.";
+                
+                // 경고를 띄운 후 다시 타이머 모드로 복귀 (남은 시간만큼만)
+                setTimeout(() => {
+                    resultIcon.textContent = "🚦";
+                    statusText.textContent = "올바른 길 건너기 진행 중!";
+                    statusText.className = "status-msg start";
+                    startTimer(LIMIT_TIME - timeDiff);
+                }, 3000);
+
+            } else {
+                // 3. 30초가 지난 후 다시 스캔한 경우
+                resultIcon.textContent = "🎉";
+                statusText.textContent = "모범 보행자 지원금 100원 적립 완료!";
+                statusText.className = "status-msg success";
+                subText.textContent = "오늘도 당신의 도덕적인 행동에 감사합니다.";
+                
+                // 적립이 끝났으므로 다음 기록을 위해 초기화
+                localStorage.removeItem("walk_start_time");
+            }
+        } else {
+            // 1 & 2. 처음(또는 새로) QR을 인식했을 때 처리
+            localStorage.setItem("walk_start_time", now);
+            resultIcon.textContent = "🚦";
+            statusText.textContent = "올바른 길 건너기 시작!";
+            statusText.className = "status-msg start";
+            
+            startTimer(LIMIT_TIME);
+        }
+    });
+</script>
+</body>
+</html>
